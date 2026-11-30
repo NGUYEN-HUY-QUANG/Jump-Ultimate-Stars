@@ -99,6 +99,13 @@ public class HUD {
     /** Khoảng cách giữa 2 viên ngọc (pixel màn hình). */
     private static final float WIN_SPACING = 4f;
 
+    // ===================== SCORE (chỉ chế độ Vô tận) =====================
+    private static final String SCORE_PATH = "HUD/score.png";
+    private static final float SCORE_ICON_RATIO = 0.4f;  // chiều cao chữ score so với thanh máu
+    private static final float SCORE_GAP = 2f;           // cách mép trên thanh máu
+    private static final float SCORE_PAD_X = 4f;         // cách mép trái thanh máu
+    private static final float SCORE_TEXT_GAP = 8f;      // cách giữa chữ score và số điểm
+
     // ===================== ENERGY (góc dưới) =====================
 
     private static final float ENERGY_MARGIN = 12f;
@@ -124,6 +131,10 @@ public class HUD {
     private final Texture energyBarTex;
     private final Texture winTex;
     private final Texture whitePx;      // 1 pixel trắng để vẽ rect
+    private final Texture scoreTex;
+    private boolean showScore;
+    private int score;
+    private float scoreX, scoreY, scoreW, scoreH;
     private Texture avatar1;
     private Texture avatar2;      // null khi chơi 1 người
 
@@ -163,6 +174,7 @@ public class HUD {
         energyIconTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         energyBarTex = new Texture(Gdx.files.internal(ENERGY_BAR_PATH));
         winTex = new Texture(Gdx.files.internal(WIN_PATH));
+        scoreTex = new Texture(Gdx.files.internal(SCORE_PATH));
 
         Pixmap px = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         px.setColor(Color.WHITE);
@@ -229,6 +241,9 @@ public class HUD {
     public void setP1Wins(int w) { wins1 = w; }
     public void setP2Wins(int w) { wins2 = w; }
 
+    /** Bật hiển thị điểm vô tận (chỉ P1) và đặt số điểm. */
+    public void setScore(int s) { showScore = true; score = s; }
+
     /** Gọi mỗi frame (trước render) để rect đỏ tụt dần về máu thật và energy nhấp nháy. */
     public void update(float delta) {
         flashTime += delta;
@@ -248,6 +263,14 @@ public class HUD {
         layout(width, height);
     }
 
+    private void drawScore(SpriteBatch batch) {
+        batch.setColor(Color.WHITE);
+        batch.draw(scoreTex, scoreX, scoreY, scoreW, scoreH);
+        glyph.setText(font, String.valueOf(score));
+        font.setColor(Color.WHITE);
+        font.draw(batch, glyph, scoreX + scoreW + SCORE_TEXT_GAP, scoreY + (scoreH + glyph.height) / 2f);
+    }
+
     /** Vẽ HUD. Tự begin/end batch và tự đặt projection theo màn hình. */
     public void render(SpriteBatch batch) {
         batch.setProjectionMatrix(camera.combined);
@@ -256,6 +279,7 @@ public class HUD {
 
         drawSide(batch, avatar1, p1FrameX, p1BarX, false, hp1, trail1, maxHp1, wins1);
         if (avatar2 != null) drawSide(batch, avatar2, p2FrameX, p2BarX, true, hp2, trail2, maxHp2, wins2);
+        if (showScore) drawScore(batch);
 
         batch.draw(timeTex, timeX, timeY, timeW, timeH);
         batch.draw(timeOverlayTex, overlayX, overlayY, overlayW, overlayH);
@@ -279,6 +303,7 @@ public class HUD {
         font.dispose();
         avatar1.dispose();
         if (avatar2 != null) avatar2.dispose();
+        scoreTex.dispose();
     }
 
     // ===================== BỐ CỤC =====================
@@ -339,6 +364,11 @@ public class HUD {
         // Cỡ chữ số theo chiều cao thanh máu (dùng chung cho số máu và số energy)
         font.getData().setScale(1f);
         font.getData().setScale(hpH * HP_TEXT_RATIO / font.getCapHeight());
+
+        scoreH = hpH * SCORE_ICON_RATIO;
+        scoreW = scoreTex.getWidth() * scoreH / scoreTex.getHeight();
+        scoreX = p1BarX + SCORE_PAD_X;
+        scoreY = Math.min(hpY + hpH + SCORE_GAP, screenH - scoreH - 2f);   // kẹp để không tràn khỏi màn hình
     }
 
     // ===================== VẼ =====================

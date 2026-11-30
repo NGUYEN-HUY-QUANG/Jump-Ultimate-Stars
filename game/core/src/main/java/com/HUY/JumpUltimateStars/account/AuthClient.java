@@ -33,12 +33,12 @@ public class AuthClient {
         void onError(String message);
     }
 
-    /** Thành công: body có id, username, createdAt. */
+    /** Thành công: body có id, username, createdAt, maxScore. */
     public void login(String username, String password, Callback callback) {
         post("/api/auth/login", json("username", username, "password", password), callback);
     }
 
-    /** Thành công (HTTP 201): body có id, username, createdAt. */
+    /** Thành công (HTTP 201): body có id, username, createdAt, maxScore. */
     public void register(String username, String password, Callback callback) {
         post("/api/auth/register", json("username", username, "password", password), callback);
     }
@@ -48,6 +48,11 @@ public class AuthClient {
         post("/api/auth/change-password",
             json("username", username, "currentPassword", currentPassword, "newPassword", newPassword),
             callback);
+    }
+
+    /** Gửi điểm vô tận. Thành công: body có maxScore (điểm cao nhất sau khi cập nhật). */
+    public void submitScore(String username, int score, Callback callback) {
+        post("/api/auth/submit-score", json("username", username, "score", score), callback);
     }
 
     private void post(String path, String body, final Callback callback) {
@@ -104,15 +109,15 @@ public class AuthClient {
         }
     }
 
-    /** Ghép JSON từ các cặp key, value. JsonWriter tự escape dấu " và \ trong mật khẩu. */
-    private static String json(String... keyValues) {
+    /** Ghép JSON từ các cặp key, value (value là chuỗi hoặc số). JsonWriter tự escape dấu " và \. */
+    private static String json(Object... keyValues) {
         StringWriter out = new StringWriter();
         JsonWriter writer = new JsonWriter(out);
         writer.setOutputType(JsonWriter.OutputType.json);
         try {
             writer.object();
             for (int i = 0; i < keyValues.length; i += 2) {
-                writer.set(keyValues[i], keyValues[i + 1]);
+                writer.set((String) keyValues[i], keyValues[i + 1]);
             }
             writer.pop();
         } catch (IOException e) {

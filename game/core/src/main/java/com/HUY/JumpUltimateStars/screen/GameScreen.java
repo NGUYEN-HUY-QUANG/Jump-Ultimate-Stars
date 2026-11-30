@@ -1,5 +1,6 @@
 package com.HUY.JumpUltimateStars.screen;
 
+import com.HUY.JumpUltimateStars.account.AuthClient;
 import com.HUY.JumpUltimateStars.character.CharacterData;
 import com.HUY.JumpUltimateStars.character.CharacterRegistry;
 import com.HUY.JumpUltimateStars.character.Fighter;
@@ -12,6 +13,7 @@ import com.HUY.JumpUltimateStars.hethong.MainGame;
 import com.HUY.JumpUltimateStars.hethong.PlayerController;
 import com.HUY.JumpUltimateStars.map.MapData;
 import com.HUY.JumpUltimateStars.map.MapInfo;
+import com.HUY.JumpUltimateStars.map.MapRegistry;
 import com.HUY.JumpUltimateStars.ui.HUD;
 import com.HUY.JumpUltimateStars.ui.HitCounter;
 import com.HUY.JumpUltimateStars.ui.RoundManager;
@@ -22,19 +24,24 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 /**
  * Màn hình trận đấu. Chỉ điều phối: tạo map + 2 Fighter + camera + HUD + RoundManager,
- * mỗi frame update rồi vẽ. (Xem ghi chú chi tiết ở bản cũ: thứ tự vẽ, hiệu ứng tối, va chạm...)
+ * mỗi frame update rồi vẽ.
  *
  * CÁC CHẾ ĐỘ:
  *  - PVP:      2 người chơi thật.
  *  - PVE:      P1 là người, P2 là BotController (tự đánh).
  *  - TRAINING: 2 người chơi thật, hp / energy tự hồi đầy sau TRAINING_REFILL_DELAY giây,
  *              không có K.O nên không kết thúc round.
+ *  - ENDLESS:  như PVE, nhưng đối thủ + map random mỗi trận. Hết trận hiện EndlessPanel:
+ *              thắng thì chọn tiếp tục (sang trận mới, cộng dồn điểm) hoặc bỏ cuộc,
+ *              thua thì chỉ có quay lại. Điểm mỗi trận thắng = số máu còn lại của P1.
  *
  * Tài nguyên tạo trong show() và PHẢI dispose() trong dispose().
  */
@@ -52,6 +59,7 @@ public class GameScreen implements Screen {
 
     private final MainGame game;
     private final CharacterSelectScreen.Mode mode;
+    private final String baseP1Id;   // nhân vật P1 lúc chọn (chưa tiến hoá), dùng cho trận vô tận kế tiếp
     private String p1Id;
     private String p2Id;
     private final MapData map;
@@ -67,7 +75,7 @@ public class GameScreen implements Screen {
     private Fighter fighter1;
     private Fighter fighter2;
 
-    // Bot điều khiển P2, chỉ khác null ở chế độ PVE
+    // Bot điều khiển P2, chỉ khác null ở chế độ PVE / ENDLESS
     private BotController bot;
 
     private float worldW, worldH;
@@ -84,13 +92,42 @@ public class GameScreen implements Screen {
     private final int[] lastHp = new int[2];
     private final float[] lastEnergy = new float[2];
 
+    // Vô tận
+    private int endlessScore;          // điểm cộng dồn theo từng round thắng
+    private EndlessPanel panel;        // khác null khi đã hết trận vô tận
+
     public GameScreen(MainGame game, CharacterSelectScreen.Mode mode,
                       String p1Id, String p2Id, MapInfo mapInfo) {
+        this(game, mode, p1Id, p2Id, mapInfo, 0);
+    }
+
+    public GameScreen(MainGame game, CharacterSelectScreen.Mode mode,
+                      String p1Id, String p2Id, MapInfo mapInfo, int endlessScore) {
         this.game = game;
         this.mode = mode;
+        this.baseP1Id = p1Id;
         this.p1Id = p1Id;
         this.p2Id = p2Id;
         this.map = new MapData(mapInfo);
+        this.endlessScore = endlessScore;
+    }
+
+    /** Tạo 1 trận vô tận: đối thủ và map random, P1 luôn là nhân vật gốc p1Id. */
+    public static GameScreen endlessMatch(MainGame game, String p1Id, int score) {
+        MapInfo mapInfo = MapRegistry.ALL.get(MathUtils.random(MapRegistry.ALL.size() - 1));
+        return new GameScreen(game, CharacterSelectScreen.Mode.ENDLESS,
+            p1Id, randomCharacterId(), mapInfo, score);
+    }
+
+    private static String randomCharacterId() {
+        int count = 0;
+        for (CharacterData d : CharacterRegistry.ALL) count++;
+        int pick = MathUtils.random(count - 1);
+        int i = 0;
+        for (CharacterData d : CharacterRegistry.ALL) {
+            if (i++ == pick) return d.id;
+        }
+        throw new IllegalStateException("Không có nhân vật nào");
     }
 
     @Override
@@ -111,6 +148,7 @@ public class GameScreen implements Screen {
             findData(p1Id).avatar,
             p2Id != null ? findData(p2Id).avatar : null);
         hud.resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (mode == CharacterSelectScreen.Mode.ENDLESS) hud.setScore(endlessScore);
 
         rounds = new RoundManager();
         rounds.resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -131,9 +169,9 @@ public class GameScreen implements Screen {
         fighter1.setMarker(P1_MARKER_PATH);
 
         if (p2Id != null) {
-            // PVE: P2 do bot điều khiển. Còn lại: người chơi thật
+            // PVE / ENDLESS: P2 do bot điều khiển. Còn lại: người chơi thật
             PlayerController c2;
-            if (mode == CharacterSelectScreen.Mode.PVE) {
+            if (mode == CharacterSelectScreen.Mode.PVE || mode == CharacterSelectScreen.Mode.ENDLESS) {
                 bot = new BotController(BotController.Difficulty.HARD);
                 c2 = bot;
             } else {
@@ -276,6 +314,37 @@ public class GameScreen implements Screen {
         fighter2.pushX(dir * overlap / 2f);
     }
 
+    /* ========================= VÔ TẬN ========================= */
+
+    /** Hết trận vô tận: mở bảng kết quả. Điểm round đã được cộng ngay khi P1 thắng round. */
+    private void openEndlessPanel() {
+        boolean won = rounds.isWinnerP1();
+        hud.setScore(endlessScore);
+        panel = new EndlessPanel(won, endlessScore);
+    }
+
+    /** Cộng điểm vô tận ngay khi kết thúc một round P1 thắng. */
+    private void addEndlessRoundScore() {
+        if (mode == CharacterSelectScreen.Mode.ENDLESS) {
+            endlessScore += Math.max(0, (int) fighter1.getHp());
+            hud.setScore(endlessScore);
+        }
+    }
+
+    /** Bỏ cuộc hoặc thua: lưu điểm. Cập nhật máy khách ngay, rồi gửi lên backend. */
+    private void saveEndlessScore() {
+        if (endlessScore > game.getMaxScore()) game.setMaxScore(endlessScore);
+
+        String user = game.getLoggedInUser();
+        if (user == null) return;
+        new AuthClient().submitScore(user, endlessScore, new AuthClient.Callback() {
+            @Override public void onSuccess(JsonValue body) {}
+            @Override public void onError(String message) {
+                System.out.println("Không lưu được điểm lên máy chủ: " + message);
+            }
+        });
+    }
+
     @Override
     public void render(float delta) {
         // --- Luồng round ---
@@ -286,9 +355,13 @@ public class GameScreen implements Screen {
 
         rounds.update(delta);
         if (rounds.isMatchOver()) {
-            game.setScreen(new MainScreen(game));
-            dispose();
-            return;
+            if (mode != CharacterSelectScreen.Mode.ENDLESS) {
+                game.setScreen(new MainScreen(game));
+                dispose();
+                return;
+            }
+            // Vô tận: dừng lại ở đoạn winner, hiện bảng kết quả (cảnh vẫn tiếp tục vẽ bên dưới)
+            if (panel == null) openEndlessPanel();
         }
         if (rounds.consumeNextRound()) startNextRound();
 
@@ -366,6 +439,7 @@ public class GameScreen implements Screen {
                 } else if (fighter2.getHp() <= 0) {
                     fighter2.knockOut();
                     rounds.onKnockout(false);
+                    addEndlessRoundScore();
                 }
             }
             hud.setP2Hp(fighter2.getHp());
@@ -436,6 +510,21 @@ public class GameScreen implements Screen {
             hitCounter.render(batch);
         }
         rounds.render(batch);
+
+        // Bảng kết quả vô tận vẽ trên cùng
+        if (panel != null) {
+            panel.render(batch);
+            EndlessPanel.Choice choice = panel.update(delta);
+            if (choice == EndlessPanel.Choice.CONTINUE) {
+                // Trận mới: đối thủ + map random lại, P1 về nhân vật gốc (chưa tiến hoá)
+                game.setScreen(endlessMatch(game, baseP1Id, endlessScore));
+                dispose();
+            } else if (choice == EndlessPanel.Choice.QUIT) {
+                saveEndlessScore();
+                game.setScreen(new MainScreen(game));
+                dispose();
+            }
+        }
     }
 
     @Override
@@ -461,5 +550,6 @@ public class GameScreen implements Screen {
         hud.dispose();
         rounds.dispose();
         hitCounter.dispose();
+        if (panel != null) panel.dispose();
     }
 }

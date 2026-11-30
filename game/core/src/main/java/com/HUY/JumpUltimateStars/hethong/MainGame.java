@@ -7,6 +7,7 @@ public class MainGame extends Game {
 
     // Tên tài khoản đang đăng nhập, null = chưa đăng nhập
     private String loggedInUser;
+    private int maxScore;
 
     public MainGame() {
     }
@@ -23,6 +24,14 @@ public class MainGame extends Game {
 
     public void setLoggedInUser(String username) {
         this.loggedInUser = username;
+    }
+
+    public int getMaxScore() {
+        return maxScore;
+    }
+
+    public void setMaxScore(int maxScore) {
+        this.maxScore = maxScore;
     }
 
     @Override

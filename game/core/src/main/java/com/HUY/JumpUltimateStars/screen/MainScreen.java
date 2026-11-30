@@ -49,6 +49,7 @@ public class MainScreen implements Screen {
 
     // Dòng "Người chơi: ..." góc trên trái, tạo 1 lần trong show() cho đỡ rác mỗi frame
     private String playerText;
+    private String scoreText;
 
     /*
      * === CO CHE CUON VO HAN (infinite scroll) ===
@@ -137,6 +138,7 @@ public class MainScreen implements Screen {
         centerY = Gdx.graphics.getHeight() / 2f - 100f;
 
         playerText = game.getLoggedInUser() != null ? "Người chơi: " + game.getLoggedInUser() : null;
+        scoreText = game.getLoggedInUser() != null ? "Max score : " + game.getMaxScore() : null;
     }
 
     /**
@@ -173,6 +175,11 @@ public class MainScreen implements Screen {
         if (playerText != null) {
             font.setColor(Color.WHITE);
             font.draw(batch, playerText, 20f, Gdx.graphics.getHeight() - 20f);
+        }
+
+        if (scoreText != null) {
+            font.setColor(Color.WHITE);
+            font.draw(batch, scoreText, 20f, Gdx.graphics.getHeight() - 60f);
         }
 
         batch.end();
@@ -368,6 +375,7 @@ public class MainScreen implements Screen {
                 break;
             case 2:
                 System.out.println("CHON VÔ TẬN");
+                game.setScreen(new CharacterSelectScreen(game, CharacterSelectScreen.Mode.ENDLESS));
                 break;
             case 3:
                 System.out.println("CHON LUYỆN TẬP");

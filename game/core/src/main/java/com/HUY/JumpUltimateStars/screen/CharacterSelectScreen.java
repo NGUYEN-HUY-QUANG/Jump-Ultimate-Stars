@@ -32,13 +32,14 @@ import java.util.List;
  *  - PVE:      1 nguoi choi (P1). P1 chon xong thi P2 (bot) hien ra de P1 chon tiep
  *              (P2 dung chung phim cua P1).
  *  - TRAINING: giong PVP (2 nguoi that), khac nhau o trong tran.
+ *  - ENDLESS: che do vo han, khong co gioi han thoi gian.
  *
  * Chon xong thi sang MapSelectScreen, roi moi vao GameScreen.
  */
 public class CharacterSelectScreen implements Screen {
 
     /** Che do: PVP (2 nguoi), PVE (1 nguoi + bot), TRAINING (2 nguoi, hp/energy luon day). */
-    public enum Mode { PVP, PVE, TRAINING }
+    public enum Mode { PVP, PVE, TRAINING, ENDLESS }
 
     private final MainGame game;
     private final Mode mode;
@@ -119,7 +120,7 @@ public class CharacterSelectScreen implements Screen {
             Keys.A, Keys.D, Keys.J, false, P1_OFFSET_X, animManager);
         players.add(p1);
 
-        if (mode == Mode.PVE) {
+        if (mode == Mode.PVE || mode == Mode.ENDLESS) {
             // P2 la bot nhung do P1 chon nen dung chung phim cua P1.
             // CHUA add vao players, chi add sau khi P1 confirm xong (xem checkAllConfirmed)
             p2 = new PlayerSelector(PlayerSelector.Id.P2, P2_COLOR,
@@ -207,6 +208,14 @@ public class CharacterSelectScreen implements Screen {
      * Con lai: tat ca nguoi choi active da CONFIRMED thi sang MapSelectScreen.
      */
     private boolean checkAllConfirmed() {
+        if (mode == Mode.ENDLESS) {
+            if (!p1.isConfirmed()) return false;
+            // Bỏ qua chọn map: đối thủ + map random trong GameScreen.endlessMatch
+            game.setScreen(GameScreen.endlessMatch(game, slots.get(p1.getIndex()).getData().id, 0));
+            dispose();
+            return true;
+        }
+
         if (mode == Mode.PVE && !players.contains(p2)) {
             if (p1.isConfirmed()) {
                 players.add(p2);

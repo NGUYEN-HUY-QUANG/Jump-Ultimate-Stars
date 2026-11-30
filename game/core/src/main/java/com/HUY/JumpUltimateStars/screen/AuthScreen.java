@@ -208,6 +208,7 @@ public class AuthScreen extends InputAdapter implements Screen {
         client.login(username, password, new Reply() {
             @Override
             void ok(JsonValue body) {
+                game.setMaxScore(body != null ? body.getInt("maxScore", 0) : 0);
                 game.setLoggedInUser(body != null ? body.getString("username", username) : username);
                 goTo(new MainScreen(game));
             }
@@ -494,7 +495,7 @@ public class AuthScreen extends InputAdapter implements Screen {
     /* ========================= FONT ========================= */
 
     /** Bộ ký tự mặc định của FreeType + toàn bộ chữ tiếng Việt, bỏ trùng. */
-    private static String fontCharacters() {
+    public static String fontCharacters() {
         String all = FreeTypeFontGenerator.DEFAULT_CHARS + VIETNAMESE;
         StringBuilder unique = new StringBuilder();
         for (int i = 0; i < all.length(); i++) {
@@ -504,7 +505,7 @@ public class AuthScreen extends InputAdapter implements Screen {
         return unique.toString();
     }
 
-    private static BitmapFont makeFont(FreeTypeFontGenerator generator, String characters, int size, int border) {
+    public static BitmapFont makeFont(FreeTypeFontGenerator generator, String characters, int size, int border) {
         FreeTypeFontGenerator.FreeTypeFontParameter parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
         parameter.characters = characters;
         parameter.size = size;
