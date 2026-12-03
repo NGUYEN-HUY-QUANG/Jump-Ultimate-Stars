@@ -55,6 +55,11 @@ public class AuthClient {
         post("/api/auth/submit-score", json("username", username, "score", score), callback);
     }
 
+    /** Gửi tiến độ vượt ải (số ải đã vượt). */
+    public void submitTower(String username, int tower, Callback callback) {
+        post("/api/auth/submit-tower", json("username", username, "tower", tower), callback);
+    }
+
     private void post(String path, String body, final Callback callback) {
         Net.HttpRequest request = new HttpRequestBuilder().newRequest()
             .method(Net.HttpMethods.POST)

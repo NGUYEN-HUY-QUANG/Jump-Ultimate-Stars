@@ -8,6 +8,7 @@ public class MainGame extends Game {
     // Tên tài khoản đang đăng nhập, null = chưa đăng nhập
     private String loggedInUser;
     private int maxScore;
+    private int maxTower;   // số ải đã vượt
 
     public MainGame() {
     }
@@ -32,6 +33,14 @@ public class MainGame extends Game {
 
     public void setMaxScore(int maxScore) {
         this.maxScore = maxScore;
+    }
+
+    public int getMaxTower() {
+        return maxTower;
+    }
+
+    public void setMaxTower(int maxTower) {
+        this.maxTower = maxTower;
     }
 
     @Override

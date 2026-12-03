@@ -209,6 +209,7 @@ public class AuthScreen extends InputAdapter implements Screen {
             @Override
             void ok(JsonValue body) {
                 game.setMaxScore(body != null ? body.getInt("maxScore", 0) : 0);
+                game.setMaxTower(body != null ? body.getInt("maxTower", 0) : 0);
                 game.setLoggedInUser(body != null ? body.getString("username", username) : username);
                 goTo(new MainScreen(game));
             }

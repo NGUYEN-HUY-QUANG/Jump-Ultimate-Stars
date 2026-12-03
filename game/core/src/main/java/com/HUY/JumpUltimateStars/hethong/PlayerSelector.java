@@ -35,6 +35,8 @@ public class PlayerSelector {
     private static final float IDLE_FRAME_DURATION = 0.12f;
     private static final float PREVIEW_SCALE = 4f;
 
+    private float previewScale = PREVIEW_SCALE;   // cỡ preview, mặc định 4f, đổi được bằng setter
+
     private final Id id;
     private final Color color;
     private final int keyLeft;
@@ -107,11 +109,15 @@ public class PlayerSelector {
 
     /** Tao lai Character preview theo nhan vat dang duoc tro toi (index hien tai). */
     public void refreshPreview(List<CharacterSlot> slots) {
-        CharacterData data = slots.get(index).getData();
+        previewCharacter(slots.get(index).getData());
+    }
+
+    /** Hien preview idle cua 1 nhan vat bat ky (dung cho man hinh vuot ai). */
+    public void previewCharacter(CharacterData data) {
         preview = new Character(animManager, data.id);
         preview.playAnimation("idle", IDLE_FRAME_DURATION);
         preview.setFlipX(flipPreview);
-        preview.setScale(PREVIEW_SCALE);
+        preview.setScale(previewScale);
     }
 
     /** Canh giua preview theo tam cot (centerX) + offset rieng cua nguoi choi nay. */
@@ -137,4 +143,5 @@ public class PlayerSelector {
     public Id getId() { return id; }
     public Color getColor() { return color; }
     public String getLabel() { return id.name(); } // "P1" / "P2"
+    public void setPreviewScale(float scale) { this.previewScale = scale; }
 }

@@ -96,13 +96,20 @@ public class GameScreen implements Screen {
     private int endlessScore;          // điểm cộng dồn theo từng round thắng
     private EndlessPanel panel;        // khác null khi đã hết trận vô tận
 
+    private final int towerLevel;
+
     public GameScreen(MainGame game, CharacterSelectScreen.Mode mode,
                       String p1Id, String p2Id, MapInfo mapInfo) {
-        this(game, mode, p1Id, p2Id, mapInfo, 0);
+        this(game, mode, p1Id, p2Id, mapInfo, 0, 0);
     }
 
     public GameScreen(MainGame game, CharacterSelectScreen.Mode mode,
                       String p1Id, String p2Id, MapInfo mapInfo, int endlessScore) {
+        this(game, mode, p1Id, p2Id, mapInfo, endlessScore, 0);
+    }
+
+    public GameScreen(MainGame game, CharacterSelectScreen.Mode mode,
+                      String p1Id, String p2Id, MapInfo mapInfo, int endlessScore, int towerLevel) {
         this.game = game;
         this.mode = mode;
         this.baseP1Id = p1Id;
@@ -110,24 +117,22 @@ public class GameScreen implements Screen {
         this.p2Id = p2Id;
         this.map = new MapData(mapInfo);
         this.endlessScore = endlessScore;
+        this.towerLevel = towerLevel;
+    }
+
+    /** Trận vượt ải: map random, P2 là boss của ải. */
+    public static GameScreen towerMatch(MainGame game, String p1Id, int level) {
+        MapInfo mapInfo = MapRegistry.ALL.get(MathUtils.random(MapRegistry.ALL.size() - 1));
+        return new GameScreen(game, CharacterSelectScreen.Mode.TOWER,
+            p1Id, TowerScreen.BOSSES[level], mapInfo, 0, level);
     }
 
     /** Tạo 1 trận vô tận: đối thủ và map random, P1 luôn là nhân vật gốc p1Id. */
     public static GameScreen endlessMatch(MainGame game, String p1Id, int score) {
         MapInfo mapInfo = MapRegistry.ALL.get(MathUtils.random(MapRegistry.ALL.size() - 1));
         return new GameScreen(game, CharacterSelectScreen.Mode.ENDLESS,
-            p1Id, randomCharacterId(), mapInfo, score);
-    }
-
-    private static String randomCharacterId() {
-        int count = 0;
-        for (CharacterData d : CharacterRegistry.ALL) count++;
-        int pick = MathUtils.random(count - 1);
-        int i = 0;
-        for (CharacterData d : CharacterRegistry.ALL) {
-            if (i++ == pick) return d.id;
-        }
-        throw new IllegalStateException("Không có nhân vật nào");
+            p1Id, CharacterRegistry.ALL.get(MathUtils.random(CharacterRegistry.ALL.size() - 1)).id,
+            mapInfo, score);
     }
 
     @Override
@@ -171,7 +176,7 @@ public class GameScreen implements Screen {
         if (p2Id != null) {
             // PVE / ENDLESS: P2 do bot điều khiển. Còn lại: người chơi thật
             PlayerController c2;
-            if (mode == CharacterSelectScreen.Mode.PVE || mode == CharacterSelectScreen.Mode.ENDLESS) {
+            if (mode == CharacterSelectScreen.Mode.PVE || mode == CharacterSelectScreen.Mode.ENDLESS || mode == CharacterSelectScreen.Mode.TOWER) {
                 bot = new BotController(BotController.Difficulty.HARD);
                 c2 = bot;
             } else {
@@ -345,6 +350,22 @@ public class GameScreen implements Screen {
         });
     }
 
+    /** Thắng ải: cập nhật máy khách ngay, rồi gửi lên backend. */
+    private void saveTowerProgress() {
+        int cleared = towerLevel + 1;   // số ải đã vượt
+        if (cleared <= game.getMaxTower()) return;
+        game.setMaxTower(cleared);
+
+        String user = game.getLoggedInUser();
+        if (user == null) return;
+        new AuthClient().submitTower(user, cleared, new AuthClient.Callback() {
+            @Override public void onSuccess(JsonValue body) {}
+            @Override public void onError(String message) {
+                System.out.println("Không lưu được tiến độ ải: " + message);
+            }
+        });
+    }
+
     @Override
     public void render(float delta) {
         // --- Luồng round ---
@@ -356,6 +377,7 @@ public class GameScreen implements Screen {
         rounds.update(delta);
         if (rounds.isMatchOver()) {
             if (mode != CharacterSelectScreen.Mode.ENDLESS) {
+                if (mode == CharacterSelectScreen.Mode.TOWER && rounds.isWinnerP1()) saveTowerProgress();
                 game.setScreen(new MainScreen(game));
                 dispose();
                 return;

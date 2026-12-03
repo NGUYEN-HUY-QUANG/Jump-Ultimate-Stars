@@ -39,7 +39,7 @@ import java.util.List;
 public class CharacterSelectScreen implements Screen {
 
     /** Che do: PVP (2 nguoi), PVE (1 nguoi + bot), TRAINING (2 nguoi, hp/energy luon day). */
-    public enum Mode { PVP, PVE, TRAINING, ENDLESS }
+    public enum Mode { PVP, PVE, TRAINING, ENDLESS, TOWER }
 
     private final MainGame game;
     private final Mode mode;
@@ -83,9 +83,16 @@ public class CharacterSelectScreen implements Screen {
     private static final float TRIANGLE_SIZE = 10f;
     private static final float LABEL_SAME_SLOT_OFFSET = 22f;
 
+    private int towerLevel;   // ải đang chơi (0 = ải 1), chỉ dùng cho TOWER
+
     public CharacterSelectScreen(MainGame game, Mode mode) {
         this.game = game;
         this.mode = mode;
+    }
+
+    public CharacterSelectScreen(MainGame game, Mode mode, int towerLevel) {
+        this(game, mode);
+        this.towerLevel = towerLevel;
     }
 
     @Override
@@ -120,7 +127,7 @@ public class CharacterSelectScreen implements Screen {
             Keys.A, Keys.D, Keys.J, false, P1_OFFSET_X, animManager);
         players.add(p1);
 
-        if (mode == Mode.PVE || mode == Mode.ENDLESS) {
+        if (mode == Mode.PVE || mode == Mode.ENDLESS || mode == Mode.TOWER) {
             // P2 la bot nhung do P1 chon nen dung chung phim cua P1.
             // CHUA add vao players, chi add sau khi P1 confirm xong (xem checkAllConfirmed)
             p2 = new PlayerSelector(PlayerSelector.Id.P2, P2_COLOR,
@@ -208,6 +215,13 @@ public class CharacterSelectScreen implements Screen {
      * Con lai: tat ca nguoi choi active da CONFIRMED thi sang MapSelectScreen.
      */
     private boolean checkAllConfirmed() {
+        if (mode == Mode.TOWER) {
+            if (!p1.isConfirmed()) return false;
+            game.setScreen(GameScreen.towerMatch(game, slots.get(p1.getIndex()).getData().id, towerLevel));
+            dispose();
+            return true;
+        }
+
         if (mode == Mode.ENDLESS) {
             if (!p1.isConfirmed()) return false;
             // Bỏ qua chọn map: đối thủ + map random trong GameScreen.endlessMatch

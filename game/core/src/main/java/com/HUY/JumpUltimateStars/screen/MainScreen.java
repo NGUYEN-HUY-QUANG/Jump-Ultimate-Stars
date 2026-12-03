@@ -38,13 +38,7 @@ public class MainScreen implements Screen {
 
     // Danh sach cac lua chon trong menu, thu tu 0..3
     private final String[] menuItems = {
-        "PVP",
-        "PVE",
-        "VÔ TẬN",
-        "LUYỆN TẬP",
-        "ĐỔI MẬT KHẨU",
-        "ĐĂNG XUẤT",
-        "THOÁT"
+        "PVP", "PVE", "VÔ TẬN", "VƯỢT ẢI", "LUYỆN TẬP", "ĐỔI MẬT KHẨU", "ĐĂNG XUẤT", "THOÁT"
     };
 
     // Dòng "Người chơi: ..." góc trên trái, tạo 1 lần trong show() cho đỡ rác mỗi frame
@@ -378,19 +372,21 @@ public class MainScreen implements Screen {
                 game.setScreen(new CharacterSelectScreen(game, CharacterSelectScreen.Mode.ENDLESS));
                 break;
             case 3:
+                System.out.println("CHON VƯỢT ẢI");
+                game.setScreen(new TowerScreen(game));
+                break;
+            case 4:
                 System.out.println("CHON LUYỆN TẬP");
                 game.setScreen(new CharacterSelectScreen(game, CharacterSelectScreen.Mode.TRAINING));
                 break;
-
-            case 4:
+            case 5:
                 game.setScreen(new AuthScreen(game, AuthScreen.Mode.CHANGE_PASSWORD));
                 break;
-            case 5:
+            case 6:
                 game.setLoggedInUser(null);
                 game.setScreen(new AuthScreen(game, AuthScreen.Mode.LOGIN));
                 break;
-            case 6:
-                System.out.println("CHON THOAT");
+            case 7:
                 Gdx.app.exit();
                 break;
         }
